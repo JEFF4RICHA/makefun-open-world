@@ -475,7 +475,7 @@ function drawLandmark(lm) {
       ctx.fillStyle='#e63946';
       ctx.beginPath();ctx.moveTo(x+dx,y+dy-78);ctx.lineTo(x+dx+26,y+dy-70);ctx.lineTo(x+dx,y+dy-62);ctx.closePath();ctx.fill();
     }
-    for(let i=0;i<7;i++){ctx.fillStyle=pick(['#c98a4b','#a9713d','#e0aa6e']);ctx.fillRect(x-60+i*30,y-6-(i%2)*16,26,24);}
+    for(let i=0;i<7;i++){ctx.fillStyle=['#c98a4b','#a9713d','#e0aa6e'][i%3];ctx.fillRect(x-60+i*30,y-6-(i%2)*16,26,24);}
   } else if (lm.kind === 'farm') {
     ctx.fillStyle='#b23a2e';ctx.fillRect(x-76,y-84,152,84);
     ctx.fillStyle='#8c2b21';ctx.fillRect(x+20,y-84,56,84);
@@ -782,7 +782,7 @@ function toggleMount() {
   if (S.mounted) {
     S.mounted = false;
     S.skiffX = S.px; S.skiffY = S.py;
-    S.px += 46;
+    if (!isWater(S.px + 46, S.py)) S.px += 46; else if (!isWater(S.px - 46, S.py)) S.px -= 46;
     log('You step off the sail-skiff.');
   } else if (Math.hypot(S.skiffX - S.px, S.skiffY - S.py) < 110) {
     S.mounted = true;
@@ -804,7 +804,8 @@ function routePoints() {
   pts.push({ x: midX, y: midY }, { x: nb.x, y: nb.y - 60 });
   return pts;
 }
-function drawRoute(g, sx, sy, scale) {
+function drawRoute(g, ox, oy, scaleX, scaleY) {
+  const scale = scaleX; if (scaleY === undefined) scaleY = scaleX;
   const pts = routePoints();
   if (pts.length < 2) return;
   g.save();
@@ -813,17 +814,17 @@ function drawRoute(g, sx, sy, scale) {
   g.shadowColor = 'rgba(120,60,0,0.8)'; g.shadowBlur = 5;
   g.beginPath();
   pts.forEach((p, i) => {
-    const x = sx + p.x * scale, y = sy + p.y * scale;
+    const x = ox + p.x * scaleX, y = oy + p.y * scaleY;
     if (i === 0) g.moveTo(x, y);
     else {
       const prev = pts[i - 1];
-      g.quadraticCurveTo(sx + prev.x * scale, sy + prev.y * scale, x, y);
+      g.quadraticCurveTo(ox + prev.x * scaleX, oy + prev.y * scaleY, x, y);
     }
   });
   g.stroke();
   g.setLineDash([]);
   const end = pts[pts.length - 1];
-  const ex = sx + end.x * scale, ey = sy + end.y * scale;
+  const ex = ox + end.x * scaleX, ey = oy + end.y * scaleY;
   g.fillStyle = '#ffd166'; g.strokeStyle = '#8a5a00'; g.lineWidth = 2;
   g.beginPath(); g.arc(ex, ey, Math.max(7, 13 * scale), 0, 6.29); g.fill(); g.stroke();
   g.fillStyle = '#7a4a00'; g.font = '700 ' + Math.max(11, 17 * scale) + 'px Georgia, serif';
@@ -965,7 +966,7 @@ function drawMinimap(x, y, w, h, full) {
   ctx.drawImage(terrain, 0, 0, WORLD_W, WORLD_H, x, y, w, h);
   ctx.fillStyle = 'rgba(20,40,70,0.14)'; ctx.fillRect(x, y, w, h);
   const sx = w / WORLD_W, sy = h / WORLD_H;
-  drawRoute(ctx, x, y, sx);
+  drawRoute(ctx, x, y, sx, sy);
   for (const lm of LANDMARKS) {
     ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = '#33415c'; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(x + lm.x * sx, y + lm.y * sy, full ? 6 : 4, 0, 6.29); ctx.fill(); ctx.stroke();
@@ -1150,6 +1151,7 @@ function startGame() {
 }
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (e.repeat) return;
   keys[k] = true;
   if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
   if (k === 'enter') startGame();
